@@ -1,9 +1,9 @@
 # litellm proxy config — DB-less. The lab's ONE front door for inference: every
 # consumer sends its request here with a USE-CASE group as the model name, and
 # the proxy spreads that group's traffic across the subscriptions the lab pays
-# for (DeepSeek API, Google AI Studio, opencode Go + the Z.ai coding plan through
-# the opencode gateway, Claude Max through the claude gateway, Antigravity through
-# the agy gateway, Perplexity), by weight, with cooldowns and fallbacks.
+# for (DeepSeek API, opencode Go + the Z.ai coding plan through
+# the opencode gateway, Claude Max through the claude gateway, Perplexity),
+# by weight, with cooldowns and fallbacks.
 # Loaded by the container at /app/config.yaml.
 #
 # k3s copy of repos/litellm-router/config.yaml — keep the two files identical
@@ -23,8 +23,13 @@
 # Give every member of a group a weight, or none of them (a member without one
 # is never picked when the others have one).
 #
-# Secrets (k8s Secret litellm-router-secrets): DEEPSEEK_API_KEY, GEMINI_API_KEY,
-# AGY_TOKEN/OPENCODE_TOKEN/CLAUDECODE_TOKEN (+ *_BASE), CONTROLLER_TOKEN.
+# Secrets (k8s Secret litellm-router-secrets): DEEPSEEK_API_KEY,
+# OPENCODE_TOKEN/CLAUDECODE_TOKEN (+ *_BASE), CONTROLLER_TOKEN.
+#
+# NO GOOGLE (Will, 2026-11-29): Google warned that the account could be banned, so Gemini (the AI Studio key)
+# and Antigravity (the agy gateway) are out of this router for good: no deployment, no fallback, no pin.
+# Do not add either back, in any group or as a pin, without Will's word. The legacy caller names `gemini`,
+# `gemini-pro` and `agy` still map onto the generic / reasoning groups in the hook, so old callers keep working.
 # Pending (2026-10-20, see the commented block): PERPLEXITYAI_API_KEY (the `web` group).
 # The subscription keys (opencode Go, Z.ai) live in the opencode GATEWAY's Secret,
 # never here: those plans are used only through their CLIs.
@@ -38,7 +43,7 @@ model_list:
   # ORDER (Will, 2026-10-20: "Opencode go subscription should be our default for all calls. Focusing on the
   # deepseek flash model." and "use the opencode shim first and foremost for all requests to deepseek before our
   # api key"): order 1 = DeepSeek-V4.1-Flash on the opencode Go subscription through the opencode gateway, ALONE;
-  # order 2 = spill-over while it is cooled down: Gemini Flash and the other subscription models (Go GLM, Z.ai
+  # order 2 = spill-over while it is cooled down: the other subscription models (Go GLM, Z.ai
   # GLM, later Claude sonnet); order 3 = the paid DeepSeek API key, last. litellm considers only the lowest
   # healthy order. The same shape in reasoning and code. (vision and generic-api cannot use the gateway: it is
   # a text-only CLI wrapper, no images, no tools.)
@@ -60,13 +65,6 @@ model_list:
     model_info: {id: generic-zai-glm-flash}
   - model_name: generic
     litellm_params:
-      model: "gemini/gemini-flash-latest"       # AI Studio free tier (limits unpublished; 429 -> cooldown)
-      api_key: "os.environ/GEMINI_API_KEY"
-      weight: 3
-      order: 2
-    model_info: {id: generic-gemini-flash, allowed_fails: 0, cooldown_time: 900}
-  - model_name: generic
-    litellm_params:
       model: "deepseek/deepseek-flash"          # the paid DeepSeek API key: last resort
       api_key: "os.environ/DEEPSEEK_API_KEY"
       api_base: "https://api.deepseek.com/v1"
@@ -86,29 +84,16 @@ model_list:
       api_base: "https://api.deepseek.com/v1"
       weight: 5
     model_info: {id: generic-api-deepseek}
-  - model_name: generic-api
-    litellm_params:
-      model: "gemini/gemini-flash-latest"
-      api_key: "os.environ/GEMINI_API_KEY"
-      weight: 3
-    model_info: {id: generic-api-gemini-flash, allowed_fails: 0, cooldown_time: 900}
 
   # --- vision: requests carrying images ------------------------------------
   # Same order as the text groups since 2026-10-20 evening: the opencode gateway attaches images to the message
   # (`opencode run -f`, live-verified on Go's deepseek-v4.1-flash and qwen3.8-max), so Go DeepSeek Flash is the
-  # default here too (handlers/cli_gateway_handler.py sends inline data-URL images as `images`); order 2 = Gemini
-  # Flash + Go qwen3.8-max; order 3 = the DeepSeek API key (the hook declares its vision capability itself,
-  # routing_hook.REQUIRED_MODEL_INFO). Fallback: agy (uploads the image via POST /files).
+  # default here too (handlers/cli_gateway_handler.py sends inline data-URL images as `images`); order 2 = Go
+  # qwen3.8-max; order 3 = the DeepSeek API key (the hook declares its vision capability itself,
+  # routing_hook.REQUIRED_MODEL_INFO).
   #NOGO - model_name: vision
   #NOGO   litellm_params: {model: "opencode/opencode-go/deepseek-v4.1-flash", weight: 1, order: 1, timeout: 240}
   #NOGO   model_info: {id: vision-go-deepseek-flash}
-  - model_name: vision
-    litellm_params:
-      model: "gemini/gemini-flash-latest"
-      api_key: "os.environ/GEMINI_API_KEY"
-      weight: 3
-      order: 2
-    model_info: {id: vision-gemini-flash, allowed_fails: 0, cooldown_time: 900}
   #NOGO - model_name: vision
   #NOGO   litellm_params: {model: "opencode/opencode-go/qwen3.8-max", weight: 2, order: 2, timeout: 240}
   #NOGO   model_info: {id: vision-go-qwen-max}
@@ -146,14 +131,6 @@ model_list:
     model_info: {id: frigate-vision-local-bonsai, allowed_fails: 0, cooldown_time: 300, supports_vision: true}
   - model_name: frigate-vision
     litellm_params:
-      model: "gemini/gemini-flash-latest"
-      api_key: "os.environ/GEMINI_API_KEY"
-      weight: 1
-      timeout: 60
-      max_parallel_requests: 8
-    model_info: {id: frigate-vision-gemini-flash, allowed_fails: 0, cooldown_time: 900}
-  - model_name: frigate-vision
-    litellm_params:
       model: "deepseek/deepseek-flash"
       api_key: "os.environ/DEEPSEEK_API_KEY"
       api_base: "https://api.deepseek.com/v1"
@@ -174,13 +151,6 @@ model_list:
   #NOGO   model_info: {id: reasoning-go-kimi-k3}
   - model_name: reasoning
     litellm_params:
-      model: "gemini/gemini-flash-latest"
-      api_key: "os.environ/GEMINI_API_KEY"
-      weight: 3
-      order: 2
-    model_info: {id: reasoning-gemini-flash, allowed_fails: 0, cooldown_time: 900}
-  - model_name: reasoning
-    litellm_params:
       model: "deepseek/deepseek-flash"
       api_key: "os.environ/DEEPSEEK_API_KEY"
       api_base: "https://api.deepseek.com/v1"
@@ -188,7 +158,7 @@ model_list:
       order: 3
     model_info: {id: reasoning-deepseek-flash}
 
-  # --- code: Go DeepSeek first, the other coding subscriptions + Gemini as spill-over, the API key last -------
+  # --- code: Go DeepSeek first, the other coding subscriptions as spill-over, the API key last -------
   #NOGO - model_name: code
   #NOGO   litellm_params: {model: "opencode/opencode-go/deepseek-v4.1-flash", weight: 1, order: 1, timeout: 300}
   #NOGO   model_info: {id: code-go-deepseek-flash}
@@ -204,13 +174,6 @@ model_list:
   # - model_name: code
   #   litellm_params: {model: "claudecode/sonnet", weight: 2, order: 2, timeout: 300}
   #   model_info: {id: code-claude-sonnet}
-  - model_name: code
-    litellm_params:
-      model: "gemini/gemini-flash-latest"
-      api_key: "os.environ/GEMINI_API_KEY"
-      weight: 3
-      order: 2
-    model_info: {id: code-gemini-flash, allowed_fails: 0, cooldown_time: 900}
   - model_name: code
     litellm_params:
       model: "deepseek/deepseek-flash"
@@ -230,19 +193,10 @@ model_list:
 
   # --- embeddings: ONE vector space per group name ---------------------------
   # Never load-share or fall back across embedding models: vectors from different models are incomparable,
-  # and a consumer that stores vectors must pin one group forever. `embeddings` = Gemini's free embedding model
-  # (3072 dims, 8k tokens; `dimensions` on the request shortens it). A local one (`embeddings-local`) is the
+  # and a consumer that stores vectors must pin one group forever. THE GROUP IS EMPTY since 2026-11-29: its only
+  # member was Gemini's embedding model, removed with the rest of Google, so an embeddings call returns an error.
+  # Nothing in the lab depended on it (one call in the week before). A local one (`embeddings-local`) is the
   # follow-up: Ollama cannot serve the EmbeddingGemma 2 GGUF (500, probed 2026-10-20), so it needs its own pod.
-  - model_name: embeddings
-    litellm_params:
-      model: "gemini/gemini-embedding-2"
-      api_key: "os.environ/GEMINI_API_KEY"
-    model_info: {id: embeddings-gemini, mode: embedding}
-  - model_name: embeddings-gemini
-    litellm_params:
-      model: "gemini/gemini-embedding-2"
-      api_key: "os.environ/GEMINI_API_KEY"
-    model_info: {id: embeddings-gemini-explicit, mode: embedding}
 
   # --- transcription: the lab whisper server, nothing else --------------------
   # whisper.cpp on pve02-gpu (large-v3, Vulkan). The `whisper-1` name is ignored by that server (probed 2026-10-20
@@ -272,20 +226,9 @@ model_list:
       api_key: "os.environ/DEEPSEEK_API_KEY"
       api_base: "https://api.deepseek.com/v1"
     model_info: {id: pin-deepseek-flash-multimodal}
-  - model_name: gemini
-    litellm_params:
-      model: "gemini/gemini-flash-latest"
-      api_key: "os.environ/GEMINI_API_KEY"
-    model_info: {id: pin-gemini-flash}
-  # Pin-only, in NO group (Will, 2026-10-20: the Flash models are superior; this one stays for A/B only).
-  - model_name: gemini-pro
-    litellm_params:
-      model: "gemini/gemini-pro-latest"
-      api_key: "os.environ/GEMINI_API_KEY"
-    model_info: {id: pin-gemini-pro}
 
   # The desktop's local llama-server (PrismML fork, Bonsai-2-27B ternary on the RTX 5090), 2026-10-10. Pin-only:
-  # reached with pin:local-bonsai, falls back to `gemini` when the desktop or the server is down. LAN address only,
+  # reached with pin:local-bonsai, with no fallback: a local request never leaves the house. LAN address only,
   # no auth (the lab's LAN-only rule). Needs the server started on :8095.
   - model_name: local-bonsai
     litellm_params:
@@ -305,12 +248,11 @@ model_list:
   # translates the lab's requests into valid requests for those tools. That is the only authorized way and it
   # is what the plans are paid for. (Direct Go HTTP was probed working the same day and deliberately not wired.)
 
-  # custom provider -> agy gateway (see handlers/agy_handler.py). Text + images (POST /files) + json-schema;
-  # slow (~1 min at effort high), so it is a fallback, never a weighted member.
-  - model_name: agy
-    litellm_params:
-      model: "agy/default"
-    model_info: {id: pin-agy}
+  # Disabled 2026-11-29 along with the agy-gateway deployment and provider registration.
+  # - model_name: agy
+  #   litellm_params:
+  #     model: "agy/default"
+  #   model_info: {id: pin-agy}
 
   # on-demand local model served by ollama on the desktop host (comPlex)
   # TEMPORARILY DISABLED 2026-09-17 at Will's request — qwen3-vl:8b on the
@@ -344,8 +286,8 @@ model_list:
 litellm_settings:
   # register the CustomLLM instances for the custom providers
   custom_provider_map:
-    - provider: agy
-      custom_handler: handlers.agy_handler.agy_llm
+    # - provider: agy
+    #   custom_handler: handlers.agy_handler.agy_llm
     - provider: opencode
       custom_handler: handlers.opencode_handler.opencode_llm
     - provider: claudecode
@@ -360,16 +302,14 @@ litellm_settings:
   # 2026-10-20).
   drop_params: true
   # Fallback chains are CAPABILITY-ordered. The CLI gateways (opencode, claude-code) take neither images nor
-  # tools and raise on them, so `vision` and `generic-api` fall back only to `agy`. `cloud` is keyless/dead and
+  # tools and raise on them, so `vision` and `generic-api` retry only their own members. `cloud` is keyless/dead and
   # absent from every chain (CommandCenter#12/#23: a fallback to a dead backend took every consumer down).
   fallbacks:
     # 2026-11-19: Go's balance ran out (HTTP 402 on every call; the opencode deployment defaults to Go too), so generic
     # falls back to the paid DeepSeek API instead; restore the #NOGO-FALLBACK line with the #NOGO deployments.
-    #NOGO-FALLBACK     - generic: ["opencode", "agy", "claude-code"]
-    - generic: ["generic-api", "agy"]
-    - generic-api: ["agy"]
-    - vision: ["agy"]
-    - reasoning: ["generic-api", "agy"]
+    #NOGO-FALLBACK     - generic: ["opencode", "claude-code"]
+    - generic: ["generic-api"]
+    - reasoning: ["generic-api"]
     - code: ["reasoning", "generic"]
     # embeddings / transcription: no fallback on purpose (one vector space; audio stays home)
     # legacy single names keep a chain so a pin on a dead backend still answers
@@ -377,17 +317,16 @@ litellm_settings:
     - deepseek-multimodal: ["vision"]
     - opencode: ["generic-api"]
     - claude-code: ["generic-api"]
-    - agy: ["generic-api"]
-    - local-bonsai: ["gemini"]            # desktop down or busy -> Gemini
     # - ollama-local: ["generic"]  # re-add alongside the model_list entry above
   num_retries: 2
   request_timeout: 120
 
 # Out-of-credit and unreachable backends (2026-11-27): a provider that answers 402 (prepaid credits gone) is cooled
 # down by litellm >= 1.106 only; 1.100 treated it as a plain bad request and re-tried the dead Gemini key on every
-# call (438 failed calls in one day). Each Gemini member of a shared group, and Frigate's local Bonsai member, sets
-# model_info.allowed_fails: 0 + cooldown_time, so its first 401/402/404/408/429/5xx takes it out for 15 min (5 for
-# Bonsai) instead of needing more than `allowed_fails` failures inside one minute. Other 4xx never cool a deployment.
+# call (438 failed calls in one day). Frigate's local Bonsai member sets model_info.allowed_fails: 0 +
+# cooldown_time, so its first 401/402/404/408/429/5xx takes it out for 5 min instead of needing more than
+# `allowed_fails` failures inside one minute; give any paid member that can run out of credit the same pair.
+# Other 4xx never cool a deployment.
 router_settings:
   routing_strategy: simple-shuffle        # stateless, DB-less; honours per-deployment weight/order
   enable_weighted_failover: true          # a failed member is re-picked within the group before the fallback chain
