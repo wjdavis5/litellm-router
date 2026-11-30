@@ -193,10 +193,27 @@ model_list:
 
   # --- embeddings: ONE vector space per group name ---------------------------
   # Never load-share or fall back across embedding models: vectors from different models are incomparable,
-  # and a consumer that stores vectors must pin one group forever. THE GROUP IS EMPTY since 2026-11-29: its only
-  # member was Gemini's embedding model, removed with the rest of Google, so an embeddings call returns an error.
-  # Nothing in the lab depended on it (one call in the week before). A local one (`embeddings-local`) is the
-  # follow-up: Ollama cannot serve the EmbeddingGemma 2 GGUF (500, probed 2026-10-20), so it needs its own pod.
+  # and a consumer that stores vectors must pin one group forever. Since 2026-11-29 `embeddings` is the lab's
+  # LOCAL EmbeddingGemma 2 (768 dims, 2,048 tokens, mean pooling, unit length): a llama.cpp server on CPU on
+  # pve02-gpu (k3s ns `embeddings`, NodePort 30881, repos/k3s-cluster/embeddings/). Until that day the group was
+  # Gemini's hosted model (3,072 dims), removed with the rest of Google: vectors from before are a different
+  # space and must not be mixed with these. Open weights run locally are fine (Will, 2026-11-29). The model
+  # expects its task prefixes in the text (`task: search result | query: ...`, `title: none | text: ...`);
+  # the caller adds them. `embeddings-local` is the same deployment under an explicit name.
+  - model_name: embeddings
+    litellm_params:
+      model: "openai/embeddings"
+      api_base: "http://192.168.0.88:30881/v1"
+      api_key: "none"
+      timeout: 120
+    model_info: {id: embeddings-local-gemma, mode: embedding}
+  - model_name: embeddings-local
+    litellm_params:
+      model: "openai/embeddings"
+      api_base: "http://192.168.0.88:30881/v1"
+      api_key: "none"
+      timeout: 120
+    model_info: {id: embeddings-local-gemma-explicit, mode: embedding}
 
   # --- transcription: the lab whisper server, nothing else --------------------
   # whisper.cpp on pve02-gpu (large-v3, Vulkan). The `whisper-1` name is ignored by that server (probed 2026-10-20
