@@ -90,7 +90,7 @@ _RERANK_CALL_TYPES = {"rerank", "arerank"}
 _OLLAMA_MODELS = {"ollama-local"}
 
 # Use-case groups, by family. A caller that names one of these keeps it.
-TEXT_GROUPS = {"generic", "generic-api", "reasoning", "code", "web"}
+TEXT_GROUPS = {"generic", "generic-api", "reasoning", "code", "web", "local-nanbeige"}
 VISION_GROUP = "vision"
 # Image groups a caller may name and keep. ``frigate-vision`` (2026-10-25, Will) is Frigate's own group: the same
 # image backends load-balanced by how busy each one is ("least-busy", config.yaml routing_groups), each with a cap
@@ -105,7 +105,7 @@ RERANK_GROUPS = {"rerank"}
 
 # Groups whose members all take OpenAI ``tools``; a tool request that named
 # another text group is moved to ``generic-api`` (the CLI gateways raise on tools).
-TOOL_CAPABLE_GROUPS = {"generic-api", "reasoning", VISION_GROUP}
+TOOL_CAPABLE_GROUPS = {"generic-api", "reasoning", VISION_GROUP, "local-nanbeige"}
 
 DEFAULT_BY_FAMILY = {
     "chat": "generic",
@@ -129,6 +129,8 @@ CALLER_ALIASES = {
     "gemini": "generic",
     "gemini-pro": "reasoning",
     "local-bonsai": "generic",
+    "nanbeige": "local-nanbeige",
+    "small": "local-nanbeige",
     "ollama-local": "generic",
     "any": "generic",
     "default": "generic",

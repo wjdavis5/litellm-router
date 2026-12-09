@@ -260,6 +260,19 @@ model_list:
         chat_template_kwargs: { enable_thinking: true, reasoning_effort: "low" }
     model_info: {id: pin-local-bonsai}
 
+  # The RX 6700 XT's small local model (Nanbeige4.3-3B Q4_K_M, llama.cpp Vulkan on pve02-gpu), 2026-12-09.
+  # Local only, no fallback: callers reach it as `nanbeige` / `small` (hook aliases) or `pin:local-nanbeige`.
+  # LAN address only, no auth; it is NOT a member of generic, so plain-text traffic never silently lands on a 3B.
+  - model_name: local-nanbeige
+    litellm_params:
+      model: "openai/Nanbeige4.3-3B"
+      api_base: "http://192.168.0.88:30882/v1"
+      api_key: "none"
+      timeout: 600
+      extra_body:
+        chat_template_kwargs: { enable_thinking: true, preserve_thinking: false }
+    model_info: {id: pin-local-nanbeige, allowed_fails: 0, cooldown_time: 300}
+
   # NO direct opencode Go / Zen deployments here, ever (Will, 2026-10-20): the subscription tools (opencode Go,
   # the Z.ai coding plan, Claude Max, Antigravity) are used only THROUGH their CLIs in the gateways; this proxy
   # translates the lab's requests into valid requests for those tools. That is the only authorized way and it
