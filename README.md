@@ -42,6 +42,7 @@ every other consumer were repointed at the new address.
   | `web` | Perplexity `sonar` | `PERPLEXITYAI_API_KEY` |
   | `embeddings` / `embeddings-gemini` | Gemini `gemini-embedding-2` (3072 dims) | a local `embeddings-local` pod (Ollama cannot serve the EmbeddingGemma 2 GGUF) |
   | `transcription` | the lab whisper server (`openai/whisper-1` at `192.168.0.88:30880/v1`, timeout 900 s) | nothing: no cloud fallback on purpose |
+  | `local-nanbeige` | Nanbeige4.3-3B Q4_K_M on the RX 6700 XT (`llama.cpp` Vulkan at `http://192.168.0.88:30882/v1`, 16K context, q8_0 KV); `nanbeige` / `small` alias it | nothing: local only, never leaves the LAN |
 
 - **What the hook does with the name.** A group name is kept. A legacy or
   foreign name (`deepseek`, `deepseek-multimodal`, `opencode`, `agy`,
@@ -54,7 +55,7 @@ every other consumer were repointed at the new address.
   `vision` and `generic-api` fall back only to `agy` (the one other backend that
   uploads an image or takes a schema).
 - **Escape hatch: `pin:<deployment>`** reaches one deployment directly, on every
-  call type (`pin:opencode`, `pin:local-bonsai`, `pin:gemini-pro`,
+  call type (`pin:opencode`, `pin:local-bonsai`, `pin:local-nanbeige`, `pin:gemini-pro`,
   `pin:embeddings-gemini`, `pin:transcription`). Smoke-testing and A/B only;
   `log-review` is the one consumer that pins by design (`pin:gemini`).
 - **Which subscription served what.** Every request prints one `router_call`
