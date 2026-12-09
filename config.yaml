@@ -71,6 +71,23 @@ model_list:
       weight: 1
       order: 3
     model_info: {id: generic-deepseek-api}
+
+  # Nanbeige4.3-3B on the RX 6700 XT (pve02-gpu) joined generic as the LAST resort on 2026-12-09
+  # (Will: "we can add nanbeige to that group too"): order 4 means it is tried only when both cloud
+  # orders are unhealthy, so ordinary chat keeps its cloud quality and a total cloud outage still
+  # gets an answer. It remains a picker choice in gpt.wjd.io. Local only, no fallback of its own.
+  - model_name: generic
+    litellm_params:
+      model: "openai/Nanbeige4.3-3B"
+      api_base: "http://192.168.0.88:30882/v1"
+      api_key: "none"
+      weight: 1
+      order: 4
+      timeout: 300
+      max_parallel_requests: 2
+      extra_body:
+        chat_template_kwargs: { enable_thinking: true, preserve_thinking: false }
+    model_info: {id: generic-nanbeige-local, allowed_fails: 0, cooldown_time: 300}
   # Claude Max through the claude gateway: add once its login works (CLAUDE_CODE_OAUTH_TOKEN, CommandCenter).
   # - model_name: generic
   #   litellm_params: {model: "claudecode/sonnet", weight: 1, order: 2, timeout: 180}

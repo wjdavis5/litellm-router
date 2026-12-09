@@ -34,7 +34,7 @@ every other consumer were repointed at the new address.
 
   | group | members today (weight) | waiting on |
   |---|---|---|
-  | `generic` | order 1: **Go DeepSeek-V4.1-Flash through the opencode gateway, alone** (`#GO`); order 2 (spill-over): Gemini Flash (3), Go GLM Flash (2), Z.ai GLM Flash (2), later Claude sonnet; order 3: the DeepSeek API key | the opencode gateway's Go + Z.ai keys, `claudecode/sonnet` (its login) |
+  | `generic` | order 1: **Go DeepSeek-V4.1-Flash through the opencode gateway, alone** (`#GO`); order 2 (spill-over): Gemini Flash (3), Go GLM Flash (2), Z.ai GLM Flash (2), later Claude sonnet; order 3: the DeepSeek API key; order 4: local `local-nanbeige` (Nanbeige4.3-3B on the RX 6700 XT, last resort) | the opencode gateway's Go + Z.ai keys, `claudecode/sonnet` (its login) |
   | `generic-api` | the tool-capable subset: DeepSeek Flash (5), Gemini Flash (3) | — |
   | `vision` | order 1 Go DeepSeek Flash through the opencode gateway (images attached with `opencode run -f`); order 2 Gemini Flash (3), Go qwen3.8-max (2); order 3 the API key; fallback `agy` | — |
   | `reasoning` | same shape: order 1 Go DeepSeek Flash; order 2 Gemini Flash, Go Kimi K3; order 3 the API key — its own group so members can differ from `generic` later; the Pro models were taken out the same day (Will: "the Flash models are both darn superior") | the same keys |
